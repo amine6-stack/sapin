@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { decryptMessage, encryptMessage } from "@/lib/crypto";
 import type { GiftItem, SavedTree, TreeConfig } from "@/components/sites/abeto/types";
 
 const globalForPg = globalThis as unknown as { pgPool?: Pool };
@@ -98,7 +99,7 @@ export async function getTreeFromDb(code: string, key?: string): Promise<TreeRes
   const gifts: GiftItem[] = giftsRes.rows.map((g) => ({
     id: g.id,
     from: g.sender_name,
-    message: isOwner ? g.message : "",
+    message: isOwner ? decryptMessage(g.message) : "",
     color: g.color,
     ribbonColor: g.ribbon_color,
     createdAt: g.created_at.toISOString(),
@@ -128,6 +129,7 @@ export async function addGiftInDb(
   if (exists.rows.length === 0) return null;
 
   const id = Math.random().toString(36).slice(2, 12);
+  const encryptedMessage = encryptMessage(gift.message);
   const res = await pool.query<{
     id: string;
     sender_name: string;
@@ -139,14 +141,14 @@ export async function addGiftInDb(
     `INSERT INTO gifts (id, tree_code, sender_name, message, color, ribbon_color)
      VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING id, sender_name, message, color, ribbon_color, created_at`,
-    [id, cleanCode, gift.from, gift.message, gift.color, gift.ribbonColor]
+    [id, cleanCode, gift.from, encryptedMessage, gift.color, gift.ribbonColor]
   );
 
   const row = res.rows[0];
   return {
     id: row.id,
     from: row.sender_name,
-    message: row.message,
+    message: decryptMessage(row.message),
     color: row.color,
     ribbonColor: row.ribbon_color,
     createdAt: row.created_at.toISOString(),
