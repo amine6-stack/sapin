@@ -1,20 +1,31 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { SITE_NAME, getSiteOrigin } from "@/components/sites/abeto/siteConfig";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "Website Clone",
-  description: "Pixel-perfect website clone",
+  metadataBase: new URL(getSiteOrigin()),
+  title: `${SITE_NAME}: a tree your friends fill with gifts`,
+  description:
+    "Make your tree, share the link and let your friends leave you gifts with messages. They open them on December 25.",
+  applicationName: SITE_NAME,
+  icons: {
+    icon: "/sites/abeto/icon.svg",
+    apple: "/sites/abeto/apple-touch-icon.png",
+  },
+  openGraph: {
+    title: `${SITE_NAME}: a tree your friends fill with gifts`,
+    description:
+      "Make your tree, share the link and let your friends leave you gifts with messages. They open them on December 25.",
+    siteName: SITE_NAME,
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#DEDFDA",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -23,11 +34,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en">
+      <body>{children}</body>
     </html>
   );
 }
