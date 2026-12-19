@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useEffect, useMemo, useState } from "react";
+import React, { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { TreeStage } from "@/components/sites/abeto/TreeStage";
@@ -33,14 +33,30 @@ type LoadedTree = Omit<SavedTree, "accessCode"> & {
   isOwner: boolean;
 };
 
-function getDaysUntilChristmas(): number {
+interface CountdownParts {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  isChristmas: boolean;
+}
+
+function getChristmasCountdown(): CountdownParts {
   const now = new Date();
-  let target = new Date(now.getFullYear(), 11, 25);
-  if (now.getMonth() === 11 && now.getDate() > 25) {
-    target = new Date(now.getFullYear() + 1, 11, 25);
+  const isChristmas = now.getMonth() === 11 && now.getDate() === 25;
+  if (isChristmas) {
+    return { days: 0, hours: 0, minutes: 0, seconds: 0, isChristmas: true };
   }
-  const diffMs = target.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return Math.max(0, Math.round(diffMs / (1000 * 60 * 60 * 24)));
+  let target = new Date(now.getFullYear(), 11, 25, 0, 0, 0);
+  if (now.getTime() > target.getTime()) {
+    target = new Date(now.getFullYear() + 1, 11, 25, 0, 0, 0);
+  }
+  const diff = Math.max(0, target.getTime() - now.getTime());
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const minutes = Math.floor((diff / (1000 * 60)) % 60);
+  const seconds = Math.floor((diff / 1000) % 60);
+  return { days, hours, minutes, seconds, isChristmas: false };
 }
 
 export default function TreePage({ params }: { params: Promise<{ code: string }> }) {
@@ -64,7 +80,14 @@ export default function TreePage({ params }: { params: Promise<{ code: string }>
   const [message, setMessage] = useState("");
   const [showKeyCard, setShowKeyCard] = useState(isNew);
 
-  const daysLeft = useMemo(() => getDaysUntilChristmas(), []);
+  const [countdown, setCountdown] = useState<CountdownParts>(() => getChristmasCountdown());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setCountdown(getChristmasCountdown());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -86,6 +109,10 @@ export default function TreePage({ params }: { params: Promise<{ code: string }>
           ...data.tree,
           accessCode: local?.accessCode || keyParam || undefined,
         });
+        // Public link opens directly on the gift-leaving form for friends
+        if (!data.tree.isOwner) {
+          setGiftOpen(true);
+        }
       })
       .catch((err) => {
         console.error(err);
@@ -270,13 +297,35 @@ export default function TreePage({ params }: { params: Promise<{ code: string }>
           <h1 className="cartela__title tree__title">{tree.name}&apos;s tree</h1>
           <p style={{ margin: 0 }}>
             <span className="tree__count num">{tree.gifts.length}</span>{" "}
-            {tree.gifts.length === 1 ? "gift" : "gifts"} under the tree
+            {tree.gifts.length === 1 ? "gift & message" : "gifts & messages"} under the tree
           </p>
-          <p className="hint" style={{ marginTop: 4 }}>
-            {daysLeft === 0
-              ? "It's December 25 — open your gifts!"
-              : `${daysLeft} ${daysLeft === 1 ? "day" : "days"} until December 25`}
-          </p>
+
+          {tree.isOwner && (
+            countdown.isChristmas ? (
+              <p className="hint" style={{ marginTop: 6, color: "var(--pino)", fontWeight: 600 }}>
+                It&apos;s December 25 — click any gift box to open!
+              </p>
+            ) : (
+              <div className="countdown" aria-label="Countdown to December 25">
+                <div className="countdown__cell">
+                  <span className="countdown__num">{String(countdown.days).padStart(2, "0")}</span>
+                  <span className="countdown__lbl">Days</span>
+                </div>
+                <div className="countdown__cell">
+                  <span className="countdown__num">{String(countdown.hours).padStart(2, "0")}</span>
+                  <span className="countdown__lbl">Hrs</span>
+                </div>
+                <div className="countdown__cell">
+                  <span className="countdown__num">{String(countdown.minutes).padStart(2, "0")}</span>
+                  <span className="countdown__lbl">Min</span>
+                </div>
+                <div className="countdown__cell">
+                  <span className="countdown__num">{String(countdown.seconds).padStart(2, "0")}</span>
+                  <span className="countdown__lbl">Sec</span>
+                </div>
+              </div>
+            )
+          )}
         </div>
 
         {showKeyCard && tree.accessCode && (
